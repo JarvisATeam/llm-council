@@ -10,14 +10,22 @@ import json
 import asyncio
 
 from backend import storage
+from .config import CHAIRMAN_MODEL, COUNCIL_MODELS
 from .council import run_full_council, generate_conversation_title, stage1_collect_responses, stage2_collect_rankings, stage3_synthesize_final, calculate_aggregate_rankings
+from .router import active_provider
 
 app = FastAPI(title="LLM Council API")
 
 
 @app.get("/health")
 def health():
-    return {"ok": True, "service": "llm-council"}
+    return {
+        "ok": True,
+        "service": "llm-council",
+        "provider": active_provider(),
+        "chairman_model": CHAIRMAN_MODEL,
+        "council_models": COUNCIL_MODELS,
+    }
 
 # Enable CORS for local development
 app.add_middleware(
@@ -201,4 +209,4 @@ async def send_message_stream(conversation_id: str, request: SendMessageRequest)
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8001)
+    uvicorn.run(app, host="0.0.0.0", port=8100)

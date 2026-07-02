@@ -2,7 +2,7 @@
 
 ![llmcouncil](header.jpg)
 
-The idea of this repo is that instead of asking a question to your favorite LLM provider (e.g. OpenAI GPT 5.1, Google Gemini 3.0 Pro, Anthropic Claude Sonnet 4.5, xAI Grok 4, eg.c), you can group them into your "LLM Council". This repo is a simple, local web app that essentially looks like ChatGPT except it uses OpenRouter to send your query to multiple LLMs, it then asks them to review and rank each other's work, and finally a Chairman LLM produces the final response.
+The idea of this repo is that instead of asking a question to your favorite LLM provider (e.g. OpenAI GPT 5.1, Google Gemini 3.0 Pro, Anthropic Claude Sonnet 4.5, xAI Grok 4, eg.c), you can group them into your "LLM Council". This repo is a simple, local web app that essentially looks like ChatGPT except it uses OpenRouter when an API key is configured, or local Ollama when it is not. It sends your query to the configured council, asks the models to review and rank each other's work, and finally a Chairman LLM produces the final response.
 
 In a bit more detail, here is what happens when you submit a query:
 
@@ -32,29 +32,59 @@ npm install
 cd ..
 ```
 
-### 2. Configure API Key
+### 2. Configure Provider
 
-Create a `.env` file in the project root:
+OpenRouter is optional. If `OPENROUTER_API_KEY` is present, the backend uses OpenRouter:
 
 ```bash
-OPENROUTER_API_KEY=sk-or-v1-...
+OPENROUTER_API_KEY=your-openrouter-key
 ```
 
 Get your API key at [openrouter.ai](https://openrouter.ai/). Make sure to purchase the credits you need, or sign up for automatic top up.
+
+If `OPENROUTER_API_KEY` is absent, the backend automatically uses local Ollama at:
+
+```bash
+http://127.0.0.1:11434
+```
+
+The local provider is intentionally limited to installed models:
+
+```text
+qwen2.5-coder:7b
+llama3.1:latest
+llama3.2:latest
+phi3:latest
+```
+
+`qwen2.5-coder:7b` is the local chairman and operational default.
+If the preferred model is installed but unhealthy on a specific machine, choose
+another installed local model without changing code:
+
+```bash
+OLLAMA_DEFAULT_MODEL=llama3.2:latest
+```
 
 ### 3. Configure Models (Optional)
 
 Edit `backend/config.py` to customize the council:
 
 ```python
-COUNCIL_MODELS = [
+OPENROUTER_COUNCIL_MODELS = [
     "openai/gpt-5.1",
     "google/gemini-3-pro-preview",
-    "anthropic/claude-sonnet-4.5",
+    "anthropic/claude-sonnet-4.6",
     "x-ai/grok-4",
 ]
 
-CHAIRMAN_MODEL = "google/gemini-3-pro-preview"
+OLLAMA_MODELS = [
+    "qwen2.5-coder:7b",
+    "llama3.1:latest",
+    "llama3.2:latest",
+    "phi3:latest",
+]
+
+OLLAMA_DEFAULT_MODEL = os.getenv("OLLAMA_DEFAULT_MODEL", "qwen2.5-coder:7b")
 ```
 
 ## Running the Application
@@ -79,9 +109,11 @@ npm run dev
 
 Then open http://localhost:5173 in your browser.
 
+The backend listens on http://localhost:8100. Health is available at http://localhost:8100/health.
+
 ## Tech Stack
 
-- **Backend:** FastAPI (Python 3.10+), async httpx, OpenRouter API
+- **Backend:** FastAPI (Python 3.10+), async httpx, OpenRouter API or local Ollama
 - **Frontend:** React + Vite, react-markdown for rendering
 - **Storage:** JSON files in `data/conversations/`
 - **Package Management:** uv for Python, npm for JavaScript

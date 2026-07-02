@@ -3,6 +3,7 @@
 from typing import List, Dict, Any, Tuple
 from .openrouter import query_models_parallel, query_model
 from .config import COUNCIL_MODELS, CHAIRMAN_MODEL
+from .router import active_provider
 
 
 async def stage1_collect_responses(user_query: str) -> List[Dict[str, Any]]:
@@ -265,6 +266,12 @@ async def generate_conversation_title(user_query: str) -> str:
     Returns:
         A short title (3-5 words)
     """
+    if active_provider() == "local":
+        words = user_query.strip().split()
+        if not words:
+            return "New Conversation"
+        return " ".join(words[:5]).strip(' "\'.,!?')[:50] or "New Conversation"
+
     title_prompt = f"""Generate a very short title (3-5 words maximum) that summarizes the following question.
 The title should be concise and descriptive. Do not use quotes or punctuation in the title.
 
@@ -312,6 +319,21 @@ async def run_full_council(user_query: str) -> Tuple[List, List, Dict, Dict]:
             "model": "error",
             "response": "All models failed to respond. Please try again."
         }, {}
+
+    if len(stage1_results) == 1:
+        sole_result = stage1_results[0]
+        return stage1_results, [], {
+            "model": CHAIRMAN_MODEL,
+            "response": sole_result.get("response", "")
+        }, {
+            "label_to_model": {"Response A": sole_result["model"]},
+            "aggregate_rankings": [{
+                "model": sole_result["model"],
+                "average_rank": 1.0,
+                "rankings_count": 1,
+            }],
+            "single_model_council": True,
+        }
 
     # Stage 2: Collect rankings
     stage2_results, label_to_model = await stage2_collect_rankings(user_query, stage1_results)
